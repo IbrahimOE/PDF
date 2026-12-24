@@ -119,6 +119,7 @@ export default {
   'library.encrypted': '„{name}“ ist passwortgeschützt und kann nicht geöffnet werden.',
   'library.broken': '„{name}“ konnte nicht gelesen werden.',
   'library.storageFull': 'Nicht genug Speicherplatz auf diesem Gerät.',
+  'library.saveFailed': '„{name}“ konnte auf diesem Gerät nicht gespeichert werden. Prüfe, ob der Browser Daten speichern darf.',
   'library.sampleName': 'Beispiel-Dokument.pdf',
 
   // Suche

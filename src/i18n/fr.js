@@ -119,6 +119,7 @@ export default {
   'library.encrypted': '« {name} » est protégé par un mot de passe et ne peut pas être ouvert.',
   'library.broken': '« {name} » n’a pas pu être lu.',
   'library.storageFull': 'Espace de stockage insuffisant sur cet appareil.',
+  'library.saveFailed': '« {name} » n’a pas pu être enregistré sur cet appareil. Vérifiez que le navigateur peut stocker des données.',
   'library.sampleName': 'Document-exemple.pdf',
 
   // Recherche

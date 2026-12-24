@@ -242,9 +242,10 @@ export function openScanner() {
     async function start() {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera api');
-        const next = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+        const open = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video });
+        const next = await open({ facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }).catch((e) => {
+          if (e?.name === 'NotAllowedError' || e?.name === 'NotFoundError') throw e;
+          return open({ facingMode: 'environment' }); // Kamera lehnt die hohe Auflösung ab
         });
         if (left) {
           next.getTracks().forEach((track) => track.stop());

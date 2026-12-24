@@ -27,11 +27,17 @@ export async function listPages(uid) {
   return db.getAllFromIndex('pages', 'uid', uid);
 }
 
+// Safari kann in privaten Tabs keine Blobs in IndexedDB ablegen („Error preparing Blob/File data“).
+// Deshalb werden die Rohdaten gespeichert. Ältere Einträge enthalten noch Blobs.
+const pack = async (blob) => ({ data: await blob.arrayBuffer(), type: blob.type });
+const unpack = (row) => (row?.data ? new Blob([row.data], { type: row.type }) : (row?.blob ?? null));
+
 export async function saveFile(meta, blob, pages) {
   const db = await dbPromise;
+  const packed = await pack(blob); // vor der Transaktion, sonst wird sie vorzeitig beendet
   const tx = db.transaction(['files', 'blobs', 'pages'], 'readwrite');
   tx.objectStore('files').put(meta);
-  tx.objectStore('blobs').put({ id: meta.id, blob });
+  tx.objectStore('blobs').put({ id: meta.id, ...packed });
   for (const p of pages) tx.objectStore('pages').put(p);
   await tx.done;
 }
@@ -50,8 +56,7 @@ export async function updatePages(pages) {
 
 export async function getBlob(fileId) {
   const db = await dbPromise;
-  const row = await db.get('blobs', fileId);
-  return row?.blob ?? null;
+  return unpack(await db.get('blobs', fileId));
 }
 
 export async function deleteFile(fileId, pageCount) {
@@ -68,12 +73,12 @@ export async function deleteFile(fileId, pageCount) {
 
 export async function getThumb(key) {
   const db = await dbPromise;
-  return (await db.get('thumbs', key))?.blob ?? null;
+  return unpack(await db.get('thumbs', key));
 }
 
 export async function putThumb(key, blob) {
   const db = await dbPromise;
-  await db.put('thumbs', { key, blob });
+  await db.put('thumbs', { key, ...(await pack(blob)) });
 }
 
 export async function storageEstimate() {
