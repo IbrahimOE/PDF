@@ -12,6 +12,7 @@ function buildSteps() {
     { key: 'library', target: '#library' },
     { key: 'search', target: '#search-form' },
     { key: 'convert', target: '#tab-convert' },
+    { key: 'compress', target: '#tab-compress' },
     { key: 'tray', target: () => (isMobile() ? '.tray-bar-wrap' : '#tray') },
     { key: 'lang', target: '#lang-switch' },
     { key: 'download', target: '#download-tab' },

@@ -16,6 +16,7 @@ Zweisprachig (Deutsch / Français), mit Login, Tutorial und Texterkennung. Kompl
 | ✅ **Auswählen & sortieren** | Einzelne Seiten oder ganze Dateien auswählen, per Drag & Drop sortieren und drehen |
 | 📎 **Exportieren** | Auswahl als **eine** PDF herunterladen oder (am Smartphone) direkt teilen |
 | 🔄 **Umwandeln** | Eigener Reiter: PDF ↔ Word (DOCX), PDF → PowerPoint/PNG/JPG/TXT/Markdown/HTML, Excel ↔ CSV, Excel/CSV/TXT/Markdown/HTML → PDF oder Word, Bilder (PNG/JPG/WEBP/GIF/BMP) → PDF oder anderes Bildformat. Beim Exportieren der Auswahl lässt sich der Dateityp per Dropdown wählen. Alles läuft im Browser. |
+| 🗜️ **Komprimieren** | Eigener Reiter: PDF, JPG, PNG, WEBP, Word, PowerPoint und Excel verkleinern, in drei Stufen (Leicht, Empfohlen, Stark). In PDFs werden nur die Bilder neu komprimiert, Text bleibt scharf und durchsuchbar. Alles läuft im Browser. |
 | 🌍 **DE / FR** | Dropdown oben rechts: Die ganze App wechselt die Sprache, auch die E-Mails von Firebase |
 | 🔐 **Konto** | Registrierung, Login, „Passwort vergessen“ (E-Mail), Bestätigungs-E-Mail |
 | 🎓 **Tutorial** | Startet nach der Registrierung automatisch und lässt sich jederzeit über das Konto-Menü wiederholen |
@@ -164,6 +165,8 @@ src/
     pdf.js                pdf.js: Text, Überschriften, Vorschaubilder
     search.js             Volltextsuche (akzent-/umlaut-tolerant)
     merge.js              pdf-lib: Export und Beispiel-PDF
+    convert.js            Dateien umwandeln
+    compress.js           Dateien komprimieren
     ocr.js                Tesseract.js-Texterkennung (selbst gehostet)
   ui/                     Oberfläche: Anmeldung, Bibliothek, Auswahl, Vorschau, Tutorial, Installation
   styles/main.css         Design-System, Animationen, Hell/Dunkel

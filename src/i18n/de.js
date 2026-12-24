@@ -212,6 +212,7 @@ export default {
   // Reiter & Umwandeln
   'tabs.library': 'Meine PDFs',
   'tabs.convert': 'Umwandeln',
+  'tabs.compress': 'Komprimieren',
   'convert.title': 'Dateien umwandeln',
   'convert.subtitle': 'PDF in Word, Word in PDF, Bilder, Excel, Text und mehr, direkt auf deinem Gerät.',
   'convert.dropTitle': 'Dateien hierher ziehen oder auswählen',
@@ -233,6 +234,29 @@ export default {
   'export.converting': 'Wird in {format} umgewandelt …',
   'tut.convert.title': 'Dateien umwandeln',
   'tut.convert.text': 'Im Reiter „Umwandeln“ machst du aus PDFs Word-, PowerPoint- oder Bilddateien und umgekehrt. Beim Exportieren kannst du den Dateityp auch direkt im Dropdown wählen.',
+
+  // Komprimieren
+  'compress.title': 'Dateien komprimieren',
+  'compress.subtitle': 'Mach PDFs, Bilder und Office-Dateien kleiner, z. B. für E-Mail oder Upload.',
+  'compress.dropText': 'PDF, JPG, PNG, WEBP, Word (DOCX), PowerPoint (PPTX), Excel (XLSX)',
+  'compress.level': 'Wie stark?',
+  'compress.light': 'Leicht',
+  'compress.lightText': 'Beste Qualität, gut zum Drucken',
+  'compress.medium': 'Empfohlen',
+  'compress.mediumText': 'Deutlich kleiner, Bilder bleiben gut',
+  'compress.strong': 'Stark',
+  'compress.strongText': 'Kleinste Datei, Bilder sichtbar schlechter',
+  'compress.run': 'Komprimieren',
+  'compress.runAll': 'Alle komprimieren',
+  'compress.failed': 'Fehlgeschlagen',
+  'compress.encrypted': 'PDF ist geschützt',
+  'compress.unchanged': 'lässt sich nicht weiter verkleinern',
+  'compress.signed': 'Die digitale Unterschrift ist in der neuen Datei ungültig.',
+  'compress.suffix': 'komprimiert',
+  'compress.unsupported': '„{name}“ kann nicht komprimiert werden (Format nicht unterstützt).',
+  'compress.hint': 'Verkleinert werden vor allem Bilder. Text bleibt scharf und durchsuchbar. Reine Textdateien werden daher kaum kleiner. Dein Original bleibt unverändert.',
+  'tut.compress.title': 'Dateien komprimieren',
+  'tut.compress.text': 'Zu groß für die E-Mail? Im Reiter „Komprimieren“ machst du PDFs, Bilder und Office-Dateien kleiner. Du wählst, wie stark.',
 
   // Tutorial
   'tut.next': 'Weiter',
