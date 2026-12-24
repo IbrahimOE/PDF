@@ -6,6 +6,8 @@ export default defineConfig({
     target: 'es2020',
     chunkSizeWarningLimit: 2500,
   },
+  worker: { format: 'es' },
+  define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   plugins: [
     VitePWA({
       registerType: 'prompt',

@@ -128,7 +128,7 @@ export async function importFiles(fileList) {
       if (e?.name === 'QuotaExceededError') toast(t('library.storageFull'), 'error');
       else if (e?.code === PdfError.ENCRYPTED) toast(t('library.encrypted', { name: file.name }), 'error');
       else if (e?.code === 'storage') toast(t('library.saveFailed', { name: file.name }), 'error');
-      else toast(t('library.broken', { name: file.name }), 'error');
+      else toast(`${t('library.broken', { name: file.name })} (${e?.message || e})`, 'error');
     }
   }
   state.processing = null;

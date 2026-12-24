@@ -310,6 +310,7 @@ function buildUserMenu({ onLogout, onTutorial }) {
         item('tutorial', t('menu.tutorial'), () => onTutorial()),
         canInstall() && item('install', t('menu.install'), () => promptInstall()),
         h('div.menu-info', {}, icon('storage', 16), h('span', {}, t('menu.storage', { used: formatBytes(usage) }))),
+        h('div.menu-info', {}, icon('info', 16), h('span', {}, `Version ${__BUILD__}`)),
         h('div.menu-sep'),
         item('logout', t('menu.logout'), () => onLogout(), 'danger'),
       ].filter(Boolean)

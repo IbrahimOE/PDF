@@ -38,6 +38,13 @@ export function initInstall() {
     const updateSW = registerSW({
       immediate: true,
       onNeedRefresh() {
+        // Direkt nach dem Öffnen (noch nichts begonnen) sofort aktualisieren, sonst nachfragen
+        const idle = !document.querySelector('.scanner, .modal-backdrop, .tutorial, .job-row, .processing-card:not([hidden])');
+        const typing = /^(input|textarea)$/i.test(document.activeElement?.tagName || '') && document.activeElement.value;
+        if (performance.now() < 15_000 && idle && !typing) {
+          updateSW(true);
+          return;
+        }
         toast(t('install.update'), 'info', {
           duration: 0,
           action: { label: t('install.updateBtn'), onClick: () => updateSW(true) },
