@@ -6,6 +6,7 @@ import { getThumbnail, cachedThumbnail } from '../services/pdf.js';
 import { searchPages, queryTokens, highlightRanges } from '../services/search.js';
 import { confirmDialog } from './modal.js';
 import { openViewer } from './viewer.js';
+import { openScanner } from './scanner.js';
 import { toast } from './toast.js';
 
 let observer;
@@ -131,6 +132,7 @@ function emptyState() {
       'div.empty-actions',
       {},
       h('button.btn.primary.lg', { type: 'button', onclick: () => document.getElementById('file-input').click() }, icon('upload', 20), t('library.emptyCta')),
+      h('button.btn.secondary.lg', { type: 'button', onclick: () => openScanner() }, icon('camera', 20), t('library.scan')),
       h(
         'button.btn.secondary.lg',
         {

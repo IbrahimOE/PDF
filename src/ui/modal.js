@@ -41,7 +41,7 @@ export function openModal({ title, content, className = '', onClose, dismissible
     backdrop.classList.add('leaving');
     const done = () => {
       backdrop.remove();
-      if (!document.querySelector('.modal-backdrop')) document.body.classList.remove('no-scroll');
+      if (!document.querySelector('.modal-backdrop, .scanner')) document.body.classList.remove('no-scroll');
     };
     backdrop.addEventListener('animationend', done, { once: true });
     setTimeout(done, 350);

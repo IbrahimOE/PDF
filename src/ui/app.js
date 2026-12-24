@@ -9,6 +9,7 @@ import { promptInstall, canInstall } from './install.js';
 import { downloadButton } from './download.js';
 import { mountConvert, addConvertFiles } from './convert.js';
 import { mountCompress, addCompressFiles } from './compress.js';
+import { openScanner, closeScanner } from './scanner.js';
 import { kindOf } from '../services/convert.js';
 import { storageEstimate } from '../services/db.js';
 
@@ -109,7 +110,14 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
     h('span.show-xs', { 'data-i18n': 'toolbar.uploadShort' })
   );
 
-  const toolbar = h('div.toolbar', {}, searchForm, h('div.toolbar-actions', {}, viewToggle, uploadBtn));
+  const scanBtn = h(
+    'button.btn.secondary.upload-btn',
+    { type: 'button', id: 'btn-scan', onclick: () => openScanner() },
+    icon('camera', 20),
+    h('span', { 'data-i18n': 'toolbar.scan' })
+  );
+
+  const toolbar = h('div.toolbar', {}, searchForm, h('div.toolbar-actions', {}, viewToggle, scanBtn, uploadBtn));
 
   // ---------- Bibliothek ----------
   const stats = h('span.lib-stats');
@@ -211,6 +219,7 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
     e.preventDefault();
     dragDepth = 0;
     shell.classList.remove('dragging');
+    if (document.querySelector('.scanner')) return;
     const files = [...e.dataTransfer.files];
     if (tab === 'convert') {
       addConvertFiles(files);
@@ -232,7 +241,7 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
 
   // Tastenkürzel: Strg+K oder / fokussiert die Suche
   const onKey = (e) => {
-    if (document.querySelector('.modal-backdrop, .tutorial')) return;
+    if (document.querySelector('.modal-backdrop, .tutorial, .scanner')) return;
     if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !/input|textarea/i.test(e.target.tagName))) {
       e.preventDefault();
       searchInput.focus();
@@ -261,6 +270,7 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
       lib.destroy();
       conv.destroy();
       comp.destroy();
+      closeScanner();
       trayCtl.destroy();
       userMenu.destroy();
       window.removeEventListener('dragenter', onDragEnter);

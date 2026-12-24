@@ -43,6 +43,10 @@ import {
   WandSparkles,
   Files,
   FileArchive,
+  Camera,
+  Crop,
+  Image as ImageIcon,
+  Zap,
 } from 'lucide';
 
 const ICONS = {
@@ -89,6 +93,10 @@ const ICONS = {
   magic: WandSparkles,
   files: Files,
   compress: FileArchive,
+  camera: Camera,
+  crop: Crop,
+  image: ImageIcon,
+  torch: Zap,
 };
 
 export function icon(name, size = 20, extra = {}) {
