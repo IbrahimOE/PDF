@@ -3,10 +3,8 @@
 
 export const FILTERS = ['color', 'gray', 'bw', 'original'];
 
-const MAX_SOURCE_SIDE = 2800; // Fotos werden für Smartphones auf diese Kante begrenzt
-const MAX_RESULT_SIDE = 2200; // entspricht rund 190 dpi bei A4
+const MAX_SOURCE_SIDE = 4000; // 12-Megapixel-Fotos bleiben unverkleinert, mehr verkraftet Safari nicht
 const DETECT_SIDE = 200;
-const A4_RATIO = 297 / 210;
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -160,142 +158,45 @@ export function detectCorners(source, width, height) {
   }));
 }
 
-// ---------- Entzerren ----------
-
-/** Projektive Abbildung vom Einheitsquadrat auf das Viereck. */
-function unitToQuad([p0, p1, p2, p3]) {
-  const dx1 = p1.x - p2.x;
-  const dx2 = p3.x - p2.x;
-  const dy1 = p1.y - p2.y;
-  const dy2 = p3.y - p2.y;
-  const sx = p0.x - p1.x + p2.x - p3.x;
-  const sy = p0.y - p1.y + p2.y - p3.y;
-  const det = dx1 * dy2 - dx2 * dy1;
-  const g = (sx * dy2 - dx2 * sy) / det;
-  const h = (dx1 * sy - sx * dy1) / det;
-  return [p1.x - p0.x + g * p1.x, p3.x - p0.x + h * p3.x, p0.x, p1.y - p0.y + g * p1.y, p3.y - p0.y + h * p3.y, p0.y, g, h];
-}
-
-function resultSize(q) {
-  let w = Math.max(dist(q[0], q[1]), dist(q[3], q[2]));
-  let h = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
-  // Fast A4? Dann exakt A4, das gleicht den schrägen Blickwinkel der Kamera aus.
-  const ratio = Math.max(w, h) / Math.min(w, h);
-  if (Math.abs(ratio / A4_RATIO - 1) < 0.1) {
-    if (h > w) h = w * A4_RATIO;
-    else w = h * A4_RATIO;
-  }
-  const scale = Math.min(1, MAX_RESULT_SIDE / Math.max(w, h));
-  return { w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) };
-}
-
-function warp(src, corners) {
-  const { w, h } = resultSize(corners);
-  const [a, b, c, d, e, f, g, i] = unitToQuad(corners);
-  const out = new ImageData(w, h);
-  const s = src.data;
-  const o = out.data;
-  const sw = src.width;
-  const maxX = src.width - 1.001;
-  const maxY = src.height - 1.001;
-  for (let y = 0, p = 0; y < h; y++) {
-    const v = (y + 0.5) / h;
-    for (let x = 0; x < w; x++, p += 4) {
-      const u = (x + 0.5) / w;
-      const k = 1 / (g * u + i * v + 1);
-      const fx = Math.min(maxX, Math.max(0, (a * u + b * v + c) * k - 0.5));
-      const fy = Math.min(maxY, Math.max(0, (d * u + e * v + f) * k - 0.5));
-      const x0 = fx | 0;
-      const y0 = fy | 0;
-      const tx = fx - x0;
-      const ty = fy - y0;
-      const q = (y0 * sw + x0) * 4;
-      const r = q + sw * 4;
-      for (let ch = 0; ch < 3; ch++) {
-        const t0 = s[q + ch] + (s[q + 4 + ch] - s[q + ch]) * tx;
-        const t1 = s[r + ch] + (s[r + 4 + ch] - s[r + ch]) * tx;
-        o[p + ch] = t0 + (t1 - t0) * ty;
-      }
-      o[p + 3] = 255;
-    }
-  }
-  return out;
-}
-
-// ---------- Filter ----------
-
-/** Schätzt die Papierhelligkeit je Bildbereich, damit Schatten und Farbstich verschwinden. */
-function estimatePaper(canvas) {
-  const w = Math.max(2, Math.round(canvas.width / 24));
-  const h = Math.max(2, Math.round(canvas.height / 24));
-  const small = document.createElement('canvas');
-  small.width = w;
-  small.height = h;
-  const ctx = small.getContext('2d');
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(canvas, 0, 0, w, h);
-  const src = ctx.getImageData(0, 0, w, h).data;
-  // Erst die hellste Umgebung (Text verschwindet), dann weichzeichnen
-  const pass = (input, radius, pick) => {
-    const out = new Float32Array(w * h * 3);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++)
-        for (let ch = 0; ch < 3; ch++) {
-          let max = 0;
-          let sum = 0;
-          let n = 0;
-          for (let yy = Math.max(0, y - radius); yy <= Math.min(h - 1, y + radius); yy++)
-            for (let xx = Math.max(0, x - radius); xx <= Math.min(w - 1, x + radius); xx++) {
-              const v = input(yy * w + xx, ch);
-              if (v > max) max = v;
-              sum += v;
-              n++;
-            }
-          out[(y * w + x) * 3 + ch] = pick === 'max' ? max : sum / n;
-        }
-    return out;
-  };
-  const bright = pass((i, ch) => src[i * 4 + ch], 2, 'max');
-  return { w, h, data: pass((i, ch) => bright[i * 3 + ch], 2, 'mean') };
-}
-
-function applyFilter(canvas, filter) {
-  if (filter === 'original') return;
-  const paper = estimatePaper(canvas);
-  const ctx = canvas.getContext('2d');
-  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const { data, width, height } = img;
-  // Schwarz-/Weißpunkt: Schwarzweiß trennt hart, die anderen Filter behalten Zwischentöne
-  const [lo, hi] = filter === 'bw' ? [0.6, 0.76] : [0.12, 0.92];
-  const px = [0, 0, 0];
-  for (let y = 0, p = 0; y < height; y++) {
-    const gy = Math.min(paper.h - 1.001, Math.max(0, ((y + 0.5) / height) * paper.h - 0.5));
-    const y0 = gy | 0;
-    const ty = gy - y0;
-    for (let x = 0; x < width; x++, p += 4) {
-      const gx = Math.min(paper.w - 1.001, Math.max(0, ((x + 0.5) / width) * paper.w - 0.5));
-      const x0 = gx | 0;
-      const tx = gx - x0;
-      const q = (y0 * paper.w + x0) * 3;
-      const r = q + paper.w * 3;
-      for (let ch = 0; ch < 3; ch++) {
-        const t0 = paper.data[q + ch] * (1 - tx) + paper.data[q + 3 + ch] * tx;
-        const t1 = paper.data[r + ch] * (1 - tx) + paper.data[r + 3 + ch] * tx;
-        px[ch] = data[p + ch] / Math.max(60, t0 * (1 - ty) + t1 * ty);
-      }
-      if (filter !== 'color') px[0] = px[1] = px[2] = px[0] * 0.3 + px[1] * 0.59 + px[2] * 0.11;
-      for (let ch = 0; ch < 3; ch++) data[p + ch] = ((px[ch] - lo) / (hi - lo)) * 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-}
-
 // ---------- Seiten ----------
+
+let worker = null;
+let nextId = 0;
+const waiting = new Map();
+
+/** Entzerrt und filtert im Hintergrund-Thread. */
+function computePage(src, corners, filter) {
+  if (!worker) {
+    worker = new Worker(new URL('./scan-worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      const job = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.error) job?.reject(new Error(data.error));
+      else job?.resolve(data.img);
+    };
+    worker.onerror = (e) => {
+      waiting.forEach((job) => job.reject(new Error(e.message || 'scan worker')));
+      waiting.clear();
+      worker.terminate();
+      worker = null;
+    };
+  }
+  return new Promise((resolve, reject) => {
+    const id = nextId++;
+    waiting.set(id, { resolve, reject });
+    worker.postMessage({ id, src, corners, filter }, [src.data.buffer]);
+  });
+}
 
 const toJpeg = (canvas, quality) =>
   new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('jpeg'))), 'image/jpeg', quality)
   );
+
+/** Gibt den Bildspeicher sofort frei (Safari auf iPhone/iPad ist hier knapp). */
+function release(canvas) {
+  canvas.width = canvas.height = 0;
+}
 
 /** Übernimmt ein Foto (Kamerabild oder Datei) und schlägt die Ecken des Blatts vor. */
 export async function readPhoto(source, width, height) {
@@ -309,13 +210,15 @@ export async function readPhoto(source, width, height) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   const corners = detectCorners(canvas, canvas.width, canvas.height);
-  return {
-    photo: await toJpeg(canvas, 0.93),
+  const result = {
+    photo: await toJpeg(canvas, 0.95),
     width: canvas.width,
     height: canvas.height,
     corners: corners || fullCorners(canvas.width, canvas.height),
     detected: !!corners,
   };
+  release(canvas);
+  return result;
 }
 
 /** Rechnet aus Foto, Ecken, Filter und Drehung die fertige Seite als JPEG. */
@@ -327,12 +230,17 @@ export async function renderScan({ photo, corners, filter, rotation }) {
   let ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close?.();
-  const flat = warp(ctx.getImageData(0, 0, canvas.width, canvas.height), corners);
+  const src = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  release(canvas);
+  const flat = await computePage(src, corners, filter);
   canvas.width = flat.width;
   canvas.height = flat.height;
   ctx.putImageData(flat, 0, 0);
-  applyFilter(canvas, filter);
-  if (!rotation) return toJpeg(canvas, 0.85);
+  if (!rotation) {
+    const blob = await toJpeg(canvas, 0.88);
+    release(canvas);
+    return blob;
+  }
 
   const turned = document.createElement('canvas');
   const sideways = rotation % 180 !== 0;
@@ -342,18 +250,48 @@ export async function renderScan({ photo, corners, filter, rotation }) {
   ctx.translate(turned.width / 2, turned.height / 2);
   ctx.rotate((rotation * Math.PI) / 180);
   ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
-  return toJpeg(turned, 0.85);
+  release(canvas);
+  const blob = await toJpeg(turned, 0.88);
+  release(turned);
+  return blob;
 }
 
-/** Baut aus den fertigen Seiten eine PDF (lange Kante so lang wie A4). */
-export async function buildScanPdf(jpegs, title) {
-  const { PDFDocument } = await import('pdf-lib');
-  const doc = await PDFDocument.create();
-  for (const jpeg of jpegs) {
-    const image = await doc.embedJpg(await jpeg.arrayBuffer());
+/**
+ * Baut aus den fertigen Seiten eine PDF (lange Kante so lang wie A4).
+ * Erkannter Text wird unsichtbar über das Bild gelegt: Die PDF ist damit überall durchsuchbar.
+ * @param {Array<{ blob: Blob, text?: { lines: Array } }>} pages
+ */
+export async function buildScanPdf(pages, title) {
+  const pdf = await import('pdf-lib');
+  const doc = await pdf.PDFDocument.create();
+  const font = await doc.embedFont(pdf.StandardFonts.Helvetica);
+  const known = new Set(font.getCharacterSet());
+  for (const { blob, text } of pages) {
+    const image = await doc.embedJpg(await blob.arrayBuffer());
     const scale = 841.89 / Math.max(image.width, image.height);
     const size = [image.width * scale, image.height * scale];
-    doc.addPage(size).drawImage(image, { x: 0, y: 0, width: size[0], height: size[1] });
+    const page = doc.addPage(size);
+    page.drawImage(image, { x: 0, y: 0, width: size[0], height: size[1] });
+    if (!text?.lines.length) continue;
+
+    const key = page.node.newFontDictionary('Scan', font.ref);
+    const ops = [pdf.pushGraphicsState(), pdf.beginText(), pdf.setTextRenderingMode(pdf.TextRenderingMode.Invisible)];
+    for (const line of text.lines) {
+      const fontSize = Math.max(4, Math.round(line.size * scale * 2) / 2);
+      ops.push(pdf.setFontAndSize(key, fontSize));
+      for (const word of line.words) {
+        const str = [...word.text].filter((c) => known.has(c.codePointAt(0))).join('');
+        if (!str) continue;
+        const natural = font.widthOfTextAtSize(str, fontSize);
+        ops.push(
+          pdf.setCharacterSqueeze(Math.max(1, (((word.x1 - word.x0) * scale) / natural) * 100)),
+          pdf.setTextMatrix(1, 0, 0, 1, word.x0 * scale, size[1] - line.baseline * scale),
+          pdf.showText(font.encodeText(`${str} `)) // Leerzeichen, damit Wörter beim Kopieren getrennt bleiben
+        );
+      }
+    }
+    ops.push(pdf.endText(), pdf.popGraphicsState());
+    page.pushOperators(...ops);
   }
   doc.setTitle(title);
   doc.setProducer('PDF Atelier');

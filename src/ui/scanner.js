@@ -3,7 +3,8 @@ import { h, icon, clear } from './dom.js';
 import { t, tn } from '../i18n/index.js';
 import * as actions from '../actions.js';
 import { FILTERS, detectCorners, fullCorners, isValidQuad, readPhoto, renderScan, buildScanPdf } from '../services/scan.js';
-import { downloadBytes } from '../services/share.js';
+import { recognizeImage } from '../services/ocr.js';
+import { downloadBytes, canShareFiles, shareBytes } from '../services/share.js';
 import { confirmDialog } from './modal.js';
 import { toast } from './toast.js';
 
@@ -33,7 +34,7 @@ export const closeScanner = () => closeCurrent?.();
 export function openScanner() {
   if (closeCurrent) return;
   const previousFocus = document.activeElement;
-  const pages = []; // { id, photo, width, height, corners, filter, rotation, blob, url, ready }
+  const pages = []; // { id, photo, width, height, corners, filter, rotation, blob, url, ready, text }
   let current = null;
   let name = defaultName();
   let ocr = true;
@@ -74,12 +75,58 @@ export function openScanner() {
       page.url = URL.createObjectURL(blob);
       if (view === 'review') renderReviewImages();
     });
+    if (view === 'review') setBusy(page);
     page.ready.catch((e) => {
       console.error(e);
       if (!closed) toast(t('scan.photoFailed'), 'error');
     });
     return page.ready;
   }
+
+  // ---------- Texterkennung ----------
+  // Läuft schon beim Bearbeiten im Hintergrund, damit das Speichern schnell geht.
+
+  let ocrQueue = Promise.resolve();
+
+  function readText(page) {
+    const key = JSON.stringify([page.corners, page.rotation]);
+    if (page.textKey === key) return page.textReady;
+    page.textKey = key;
+    const outdated = () => closed || !pages.includes(page) || page.textKey !== key;
+    page.textReady = ocrQueue = ocrQueue
+      .catch(() => {})
+      .then(async () => {
+        if (outdated()) return;
+        // Immer die bereinigte Graufassung lesen, egal welcher Filter gewählt ist
+        const render = (rotation) => renderScan({ ...page, filter: 'gray', rotation });
+        let best = { ...(await recognizeImage(await render(page.rotation))), rotation: page.rotation };
+        // Kaum Lesbares? Dann liegt die Seite vielleicht quer oder auf dem Kopf.
+        const upright = (r) => r.score >= 40 && r.share > 0.5;
+        if (!upright(best) && !page.turnedByHand) {
+          for (const turn of [90, 270, 180]) {
+            if (outdated()) return;
+            const rotation = (page.rotation + turn) % 360;
+            const result = await recognizeImage(await render(rotation));
+            if (result.score > best.score * 1.5 + 20) best = { ...result, rotation };
+            if (upright(best)) break;
+          }
+        }
+        if (outdated()) return;
+        page.text = best;
+        if (best.rotation !== page.rotation) {
+          page.rotation = best.rotation;
+          page.textKey = JSON.stringify([page.corners, page.rotation]);
+          await process(page);
+        }
+      });
+    page.textReady.catch((e) => {
+      console.error(e);
+      if (page.textKey === key) page.textKey = null; // beim Speichern erneut versuchen
+    });
+    return page.textReady;
+  }
+
+  const readAllText = () => ocr && pages.forEach((page) => page.blob && readText(page));
 
   async function addPage(source, width, height) {
     const photo = await readPhoto(source, width, height);
@@ -130,7 +177,7 @@ export function openScanner() {
     overlay.append(outline);
     const hint = h('p.scan-hint', { 'aria-live': 'polite' }, t('scan.starting'));
     const flash = h('div.scan-flash', { 'aria-hidden': 'true' });
-    const shutter = h('button.scan-shutter', { type: 'button', id: 'scan-shutter', 'aria-label': t('scan.capture'), disabled: true, onclick: capture });
+    const shutter = h('button.scan-shutter', { type: 'button', id: 'scan-shutter', 'aria-label': t('scan.capture'), disabled: true, onclick: capture }, h('span'));
     const torch = h('button.icon-btn.on-dark', { type: 'button', hidden: true, 'aria-label': t('scan.torch'), title: t('scan.torch'), 'aria-pressed': 'false', onclick: toggleTorch }, icon('torch', 22));
     const doneSlot = h('div.scan-done');
     const frame = h('div.scan-frame', {}, video, overlay, hint, flash);
@@ -147,7 +194,13 @@ export function openScanner() {
         {},
         h('button.icon-btn.on-dark', { type: 'button', 'aria-label': t('common.close'), onclick: requestClose }, icon('x', 22)),
         h('strong', {}, t('scan.title')),
-        torch
+        h(
+          'div.scan-bar-end',
+          {},
+          torch,
+          window.matchMedia('(pointer: coarse)').matches &&
+            h('button.scan-native-btn', { type: 'button', title: t('scan.nativeHint'), onclick: () => nativeCamera.click() }, icon('camera', 18), h('span', {}, t('scan.native')))
+        )
       ),
       frame,
       h(
@@ -198,6 +251,9 @@ export function openScanner() {
           return;
         }
         stream = next;
+        const [track] = stream.getVideoTracks();
+        if (track.getCapabilities?.().focusMode?.includes('continuous'))
+          track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
         video.srcObject = stream;
         await video.play();
         if (left) return;
@@ -259,21 +315,68 @@ export function openScanner() {
       }
     }
 
+    /** Echtes Foto in voller Auflösung (Android/Desktop). Safari kann das nicht. */
+    async function takePhoto() {
+      if (!('ImageCapture' in window)) return null;
+      try {
+        const camera = new ImageCapture(stream.getVideoTracks()[0]);
+        const caps = await camera.getPhotoCapabilities().catch(() => null);
+        const settings = caps?.imageWidth?.max ? { imageWidth: caps.imageWidth.max, imageHeight: caps.imageHeight.max } : {};
+        const blob = await Promise.race([
+          camera.takePhoto(settings).catch(() => camera.takePhoto()),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('photo timeout')), 6000)),
+        ]);
+        const bitmap = await createImageBitmap(blob);
+        if (bitmap.width * bitmap.height >= video.videoWidth * video.videoHeight) return bitmap;
+        bitmap.close();
+      } catch (e) {
+        console.warn('Foto nicht möglich, nutze das Videobild', e);
+      }
+      return null;
+    }
+
+    /** Nimmt aus mehreren Videobildern das schärfste (gegen Verwackeln). */
+    async function sharpestFrame() {
+      let best = null;
+      for (let i = 0; i < 4; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 90));
+        const canvas = h('canvas', { width: video.videoWidth, height: video.videoHeight });
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0);
+        const side = Math.min(600, canvas.width, canvas.height);
+        const { data } = ctx.getImageData((canvas.width - side) / 2, (canvas.height - side) / 2, side, side);
+        let sharpness = 0;
+        for (let p = 0; p < data.length - 8; p += 4) sharpness += (data[p + 1] - data[p + 5]) ** 2;
+        if (!best || sharpness > best.sharpness) {
+          if (best) best.canvas.width = 0;
+          best = { canvas, sharpness };
+        } else canvas.width = 0;
+      }
+      return best.canvas;
+    }
+
     async function capture() {
-      if (busy || !video.videoWidth) return;
+      if (busy || !stream || !video.videoWidth) return;
       busy = true;
       shutter.disabled = true;
-      flash.classList.remove('on');
-      void flash.offsetWidth;
-      flash.classList.add('on');
+      shutter.classList.add('busy');
+      hint.textContent = t('scan.holdStill');
       navigator.vibrate?.(30);
       try {
-        await addPage(video, video.videoWidth, video.videoHeight);
+        const image = (await takePhoto()) || (await sharpestFrame());
+        flash.classList.remove('on');
+        void flash.offsetWidth;
+        flash.classList.add('on');
+        hint.textContent = t('scan.processing');
+        await addPage(image, image.width, image.height);
+        if (image.close) image.close();
+        else image.width = 0;
       } catch (e) {
         console.error(e);
         toast(t('scan.photoFailed'), 'error');
       }
       busy = false;
+      shutter.classList.remove('busy');
       if (left) return;
       shutter.disabled = !stream;
       renderDone();
@@ -285,11 +388,18 @@ export function openScanner() {
   let preview;
   let strip;
 
+  /** Ladeanzeige über der Vorschau, solange die gezeigte Seite neu berechnet wird. */
+  function setBusy(page) {
+    preview?.parentElement?.classList.toggle('busy', !!page && page === current);
+  }
+
   function renderReviewImages() {
     if (current?.url) {
       preview.src = current.url;
       preview.hidden = false;
     } else preview.hidden = true;
+    setBusy(null);
+    readAllText();
     for (const page of pages) {
       const img = strip.querySelector(`[data-id="${page.id}"] img`);
       if (img && page.url) img.src = page.url;
@@ -298,7 +408,7 @@ export function openScanner() {
 
   function showReview() {
     if (!pages.includes(current)) current = pages[0];
-    preview = h('img', { alt: t('scan.preview') });
+    preview = h('img', { alt: t('scan.preview'), draggable: false });
     strip = h('div.scan-strip-pages');
     const position = h('span.muted.small');
     const filters = h('div.scan-filters', { role: 'radiogroup', 'aria-label': t('scan.filter') });
@@ -316,7 +426,13 @@ export function openScanner() {
       },
     });
     const saveBtn = h('button.btn.primary.lg', { type: 'button', id: 'scan-save', onclick: () => finish('save') }, icon('check', 20), t('scan.save'));
-    const downloadBtn = h('button.btn.secondary.lg', { type: 'button', id: 'scan-download', onclick: () => finish('download') }, icon('download', 20), t('export.download'));
+    const downloadBtn = h('button.btn.secondary.lg', { type: 'button', id: 'scan-download', onclick: () => finish('download') }, icon('download', 20), h('span', {}, t('export.download')));
+    const shareBtn =
+      canShareFiles() &&
+      h('button.btn.secondary.lg.scan-share', { type: 'button', 'aria-label': t('export.share'), title: t('export.share'), onclick: () => finish('share') }, icon('share', 20));
+    const skipBtn = h('button.btn.ghost.sm', { type: 'button', onclick: () => skipText?.() }, t('scan.skipText'));
+    const statusText = h('span', { 'aria-live': 'polite' });
+    const status = h('div.scan-status', { hidden: true }, h('span.spinner.dark'), statusText, skipBtn);
     const tool = (ic, label, fn, cls = '') =>
       h(`button.scan-tool${cls}`, { type: 'button', onclick: fn }, icon(ic, 20), h('span', {}, label));
 
@@ -331,7 +447,11 @@ export function openScanner() {
       h(
         'div.scan-review',
         {},
-        h('div.scan-preview', {}, preview),
+        h(
+          'button.scan-preview',
+          { type: 'button', title: t('scan.zoom'), 'aria-label': t('scan.zoom'), onclick: (e) => e.currentTarget.classList.toggle('zoomed') },
+          preview
+        ),
         h(
           'div.scan-panel',
           {},
@@ -343,18 +463,27 @@ export function openScanner() {
             tool('crop', t('scan.crop'), () => show('crop')),
             tool('rotate', t('tray.rotate'), () => {
               current.rotation = (current.rotation + 90) % 360;
+              current.turnedByHand = true;
               process(current).catch(() => {});
             }),
             tool('trash', t('common.delete'), removeCurrent, '.danger-hover')
           ),
-          h('label.field', { for: 'scan-name' }, h('span.field-label', {}, t('scan.name')), h('div.input-wrap.suffix', {}, nameInput, h('span.input-suffix', {}, '.pdf'))),
           h(
             'label.scan-ocr',
             {},
-            h('input', { type: 'checkbox', checked: ocr, onchange: (e) => (ocr = e.target.checked) }),
+            h('input', { type: 'checkbox', checked: ocr, onchange: (e) => {
+              ocr = e.target.checked;
+              readAllText();
+            } }),
             h('span', {}, h('strong', {}, t('library.ocr')), h('span.muted.small', {}, t('scan.ocrText')))
           ),
-          h('div.scan-actions', {}, downloadBtn, saveBtn)
+        ),
+        h(
+          'div.scan-footer',
+          {},
+          h('label.field', { for: 'scan-name' }, h('span.field-label', {}, t('scan.name')), h('div.input-wrap.suffix', {}, nameInput, h('span.input-suffix', {}, '.pdf'))),
+          status,
+          h('div.scan-actions', {}, shareBtn, downloadBtn, saveBtn)
         )
       )
     );
@@ -425,33 +554,74 @@ export function openScanner() {
       else show('camera');
     }
 
+    let skipText = null;
+
+    /** Wartet auf die Texterkennung, sie darf das Speichern aber nie verhindern. */
+    async function waitForText() {
+      if (!ocr) return;
+      let skipped = false;
+      const skip = new Promise((resolve) => {
+        skipText = () => {
+          skipped = true;
+          resolve();
+        };
+      });
+      let failed = false;
+      skipBtn.hidden = false;
+      for (const [i, page] of pages.entries()) {
+        statusText.textContent = t('scan.reading', { n: i + 1, total: pages.length });
+        await Promise.race([readText(page).catch(() => (failed = true)), skip]);
+        if (skipped) break;
+      }
+      skipBtn.hidden = true;
+      skipText = null;
+      if (failed && !skipped) toast(t('scan.textFailed'), 'warn');
+      await Promise.all(pages.map((p) => p.ready)); // evtl. automatisch gedrehte Seiten
+    }
+
     async function finish(mode) {
       if (saving) return;
       saving = true;
-      stage.inert = true;
-      const btn = mode === 'save' ? saveBtn : downloadBtn;
-      const label = [...btn.childNodes];
-      btn.replaceChildren(h('span.spinner'), t('scan.saving'));
+      root.classList.add('saving');
+      status.hidden = false;
+      skipBtn.hidden = true;
+      statusText.textContent = t('scan.saving');
       try {
         await Promise.all(pages.map((p) => p.ready));
+        await waitForText();
+        if (closed) return;
+        statusText.textContent = t('scan.saving');
         const base = cleanName(name);
-        const bytes = await buildScanPdf(pages.map((p) => p.blob), base);
+        // Text nur übernehmen, wenn er noch zu Zuschnitt und Drehung der Seite passt
+        const bytes = await buildScanPdf(
+          pages.map((p) => ({
+            blob: p.blob,
+            text: ocr && p.text?.rotation === p.rotation && p.textKey === JSON.stringify([p.corners, p.rotation]) ? p.text : null,
+          })),
+          base
+        );
         if (closed) return;
         if (mode === 'download') {
           downloadBytes(bytes, `${base}.pdf`);
           return;
         }
+        if (mode === 'share') {
+          await shareBytes(bytes, `${base}.pdf`).catch((e) => {
+            if (e?.name !== 'AbortError') downloadBytes(bytes, `${base}.pdf`);
+          });
+          return;
+        }
         const [file] = await actions.importFiles([new File([bytes], `${base}.pdf`, { type: 'application/pdf' })]);
         if (!file) return; // Fehlermeldung kam schon, die Seiten bleiben erhalten
         close();
-        if (ocr) actions.runOcr(file.id);
+        document.querySelector(`section[data-file="${file.id}"]`)?.scrollIntoView({ block: 'center' });
       } catch (e) {
         console.error(e);
         toast(t('export.failed'), 'error');
       } finally {
         saving = false;
-        stage.inert = false;
-        btn.replaceChildren(...label);
+        root.classList.remove('saving');
+        status.hidden = true;
       }
     }
   }

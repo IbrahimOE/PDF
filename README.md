@@ -10,7 +10,7 @@ Zweisprachig (Deutsch / Français), mit Login, Tutorial und Texterkennung. Kompl
 | | |
 |---|---|
 | 📤 **Hochladen** | Mehrere PDFs auf einmal, per Button oder Drag & Drop. Unter Windows auch per „Öffnen mit → PDF Atelier“. |
-| 📷 **Scannen** | Papier mit der Kamera aufnehmen (oder Fotos wählen): Das Blatt wird automatisch erkannt und entzerrt. Ecken anpassen, Filter (Farbe, Grau, Schwarzweiß, Original), drehen, mehrere Seiten sortieren, benennen und als PDF speichern, auf Wunsch mit Texterkennung. |
+| 📷 **Scannen** | Papier mit der Kamera aufnehmen (oder Fotos wählen): Das Blatt wird automatisch erkannt und entzerrt. Ecken anpassen, Filter (Farbe, Grau, Schwarzweiß, Original), drehen, mehrere Seiten sortieren, benennen und als PDF speichern. Die Texterkennung legt den Text unsichtbar in die PDF, sie ist dadurch überall durchsuchbar. |
 | 🗂️ **Liste oder Vorschau** | Kompakte Dateiliste (aufklappbar bis auf Seitenebene) oder Vorschaubilder jeder Seite |
 | 🔍 **Suche in allen Seiten** | Die App liest den Text jeder Seite und erkennt die **Überschrift**. Suchst du z. B. „Auto“ und drückst Enter, werden die Seiten mit dieser Überschrift **automatisch ausgewählt und groß angezeigt**, der Suchbegriff wird markiert. Groß-/Kleinschreibung und Akzente spielen keine Rolle („ecole“ findet „École“, „strasse“ findet „Straße“). |
 | 🔠 **Texterkennung (OCR)** | Eingescannte Seiten ohne Text werden auf Knopfdruck durchsuchbar (Deutsch + Französisch). Das läuft direkt im Browser. |
@@ -168,7 +168,8 @@ src/
     merge.js              pdf-lib: Export und Beispiel-PDF
     convert.js            Dateien umwandeln
     compress.js           Dateien komprimieren
-    scan.js               Scanner: Blatt erkennen, entzerren, Filter
+    scan.js               Scanner: Blatt erkennen, Seiten und PDF mit Textebene erzeugen
+    scan-worker.js        Scanner: Entzerren und Filter im Hintergrund-Thread
     ocr.js                Tesseract.js-Texterkennung (selbst gehostet)
   ui/                     Oberfläche: Anmeldung, Bibliothek, Auswahl, Vorschau, Tutorial, Installation
   styles/main.css         Design-System, Animationen, Hell/Dunkel
