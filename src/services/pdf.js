@@ -1,6 +1,7 @@
 // PDF lesen, Text analysieren und Seiten rendern (pdf.js, läuft komplett im Browser).
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+// „?worker&url“ statt „?url“: So übersetzt Vite den Worker auch für ältere iPads (Safari vor 16.4)
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker&url';
 import { getBlob, getThumb, putThumb, pageKey } from './db.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;

@@ -160,6 +160,29 @@ export function detectCorners(source, width, height) {
 
 // ---------- Seiten ----------
 
+/** Öffnet ein Foto. Safari kann manche Formate (HEIC) und Größen nur über ein <img> lesen. */
+export async function openPhoto(blob) {
+  try {
+    const bitmap = await createImageBitmap(blob);
+    if (bitmap.width && bitmap.height) return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close?.() };
+  } catch (e) {
+    console.warn('createImageBitmap', e);
+  }
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  try {
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error(`image ${blob.type || '?'} ${blob.size}`));
+      img.src = url;
+    });
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    throw e;
+  }
+  return { source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
+}
+
 let worker = null;
 let nextId = 0;
 const waiting = new Map();
@@ -223,13 +246,13 @@ export async function readPhoto(source, width, height) {
 
 /** Rechnet aus Foto, Ecken, Filter und Drehung die fertige Seite als JPEG. */
 export async function renderScan({ photo, corners, filter, rotation }) {
-  const bitmap = await createImageBitmap(photo);
+  const image = await openPhoto(photo);
   const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = image.width;
+  canvas.height = image.height;
   let ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close?.();
+  ctx.drawImage(image.source, 0, 0);
+  image.close();
   const src = ctx.getImageData(0, 0, canvas.width, canvas.height);
   release(canvas);
   const flat = await computePage(src, corners, filter);

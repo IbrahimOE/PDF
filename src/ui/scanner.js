@@ -2,7 +2,7 @@ import Sortable from 'sortablejs';
 import { h, icon, clear } from './dom.js';
 import { t, tn } from '../i18n/index.js';
 import * as actions from '../actions.js';
-import { FILTERS, detectCorners, fullCorners, isValidQuad, readPhoto, renderScan, buildScanPdf } from '../services/scan.js';
+import { FILTERS, detectCorners, fullCorners, isValidQuad, openPhoto, readPhoto, renderScan, buildScanPdf } from '../services/scan.js';
 import { recognizeImage } from '../services/ocr.js';
 import { downloadBytes, canShareFiles, shareBytes } from '../services/share.js';
 import { confirmDialog } from './modal.js';
@@ -143,13 +143,13 @@ export function openScanner() {
     let added = 0;
     for (const file of files) {
       try {
-        const bitmap = await createImageBitmap(file);
-        await addPage(bitmap, bitmap.width, bitmap.height);
-        bitmap.close?.();
+        const image = await openPhoto(file);
+        await addPage(image.source, image.width, image.height);
+        image.close();
         added++;
       } catch (e) {
         console.error(e);
-        toast(t('library.broken', { name: file.name }), 'error');
+        toast(`${t('scan.photoFailed')} (${e?.message || e})`, 'error');
       }
     }
     if (added && pages.length && !closed) show('review');
