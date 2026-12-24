@@ -1,27 +1,10 @@
 // PDF lesen, Text analysieren und Seiten rendern (pdf.js, läuft komplett im Browser).
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-// „?worker&url“ statt „?url“: So übersetzt Vite den Worker auch für ältere iPads (Safari vor 16.4)
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?worker&url';
+// „?worker&url“: Vite übersetzt den Worker samt Nachrüstungen auch für ältere iPads
+import workerUrl from './pdf-worker.js?worker&url';
 import { getBlob, getThumb, putThumb, pageKey } from './db.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-
-// pdf.js liest Text mit „for await“ über einen ReadableStream. Ältere Safari-Versionen können das
-// nicht, dort bliebe der Text aller Seiten leer.
-if (typeof ReadableStream !== 'undefined' && !ReadableStream.prototype[Symbol.asyncIterator]) {
-  ReadableStream.prototype[Symbol.asyncIterator] = async function* () {
-    const reader = this.getReader();
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) return;
-        yield value;
-      }
-    } finally {
-      reader.releaseLock();
-    }
-  };
-}
 
 const DOC_OPTIONS = {
   cMapUrl: '/pdfjs/cmaps/',
