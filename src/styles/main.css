@@ -2596,7 +2596,7 @@ a.btn {
   }
 }
 
-/* ---------- Hauptreiter (Meine PDFs / Umwandeln) ---------- */
+/* ---------- Hauptreiter (Meine PDFs / Umwandeln / Komprimieren) ---------- */
 .main-tabs {
   position: relative;
   display: inline-grid;
@@ -2636,7 +2636,7 @@ a.btn {
   top: 5px;
   bottom: 5px;
   left: 5px;
-  width: calc(50% - 5px);
+  width: calc((100% - 10px) / 3);
   border-radius: 12px;
   background: var(--gradient);
   box-shadow: var(--shadow-primary);
@@ -2645,17 +2645,20 @@ a.btn {
 .main-tabs[data-active='1'] .main-tabs-thumb {
   transform: translateX(100%);
 }
+.main-tabs[data-active='2'] .main-tabs-thumb {
+  transform: translateX(200%);
+}
 .pane {
   display: grid;
   align-content: start;
   gap: 18px;
   min-width: 0;
 }
-.app-shell.tab-convert .tray {
+.app-shell.tab-wide .tray {
   display: none;
 }
 @media (min-width: 900px) {
-  .app-shell.tab-convert .app-body {
+  .app-shell.tab-wide .app-body {
     grid-template-columns: minmax(0, 1fr);
     max-width: 1040px;
   }
@@ -2744,6 +2747,7 @@ a.btn {
 }
 .job-list-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -2780,6 +2784,7 @@ a.btn {
 }
 .ext-badge.kind-pdf { background: linear-gradient(135deg, #ff7a6b, #ff4d79); }
 .ext-badge.kind-docx { background: linear-gradient(135deg, #4c8dff, #2b5fd9); }
+.ext-badge.kind-pptx { background: linear-gradient(135deg, #ff9a56, #e0532b); }
 .ext-badge.kind-xlsx,
 .ext-badge.kind-csv { background: linear-gradient(135deg, #2fc07f, #129a5f); }
 .ext-badge.kind-image { background: linear-gradient(135deg, #ffb547, #f08c00); }
@@ -2864,6 +2869,73 @@ a.btn {
   align-items: center;
   gap: 6px;
 }
+/* ---------- Komprimieren ---------- */
+.level-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.level-picker legend {
+  padding: 0 0 8px;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.level-picker:disabled {
+  opacity: 0.6;
+}
+.level-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.level-option:has(:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.level-option:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.level-option input {
+  margin: 3px 0 0;
+  accent-color: var(--primary);
+}
+.level-option > span {
+  display: grid;
+  gap: 2px;
+}
+.compress-row {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.job-saving {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.saving-badge {
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--success);
+  color: #fff;
+  font-weight: 700;
+}
+.job-warning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .modal.export-modal {
   max-width: 560px;
 }
@@ -2883,7 +2955,14 @@ a.btn {
     justify-self: stretch;
   }
   .main-tabs button {
-    padding: 8px 10px;
+    padding: 8px 6px;
+    font-size: 13.5px;
+  }
+  .main-tabs button .icon {
+    display: none;
+  }
+  .level-picker {
+    grid-template-columns: 1fr;
   }
   .export-fields {
     grid-template-columns: 1fr;

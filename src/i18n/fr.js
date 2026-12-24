@@ -212,6 +212,7 @@ export default {
   // Onglets & conversion
   'tabs.library': 'Mes PDF',
   'tabs.convert': 'Convertir',
+  'tabs.compress': 'Compresser',
   'convert.title': 'Convertir des fichiers',
   'convert.subtitle': 'PDF en Word, Word en PDF, images, Excel, texte et plus, directement sur votre appareil.',
   'convert.dropTitle': 'Glissez vos fichiers ici ou sélectionnez-les',
@@ -233,6 +234,29 @@ export default {
   'export.converting': 'Conversion en {format} …',
   'tut.convert.title': 'Convertir des fichiers',
   'tut.convert.text': 'Dans l’onglet « Convertir », transformez vos PDF en fichiers Word, PowerPoint ou images, et inversement. À l’export, vous pouvez aussi choisir le type de fichier directement dans la liste déroulante.',
+
+  // Compresser
+  'compress.title': 'Compresser des fichiers',
+  'compress.subtitle': 'Réduisez la taille de vos PDF, images et fichiers Office, par exemple pour un e-mail ou un envoi en ligne.',
+  'compress.dropText': 'PDF, JPG, PNG, WEBP, Word (DOCX), PowerPoint (PPTX), Excel (XLSX)',
+  'compress.level': 'Niveau de compression',
+  'compress.light': 'Légère',
+  'compress.lightText': 'Meilleure qualité, adaptée à l’impression',
+  'compress.medium': 'Recommandée',
+  'compress.mediumText': 'Nettement plus petit, images de bonne qualité',
+  'compress.strong': 'Forte',
+  'compress.strongText': 'Fichier minimal, images visiblement dégradées',
+  'compress.run': 'Compresser',
+  'compress.runAll': 'Tout compresser',
+  'compress.failed': 'Échec',
+  'compress.encrypted': 'PDF protégé',
+  'compress.unchanged': 'impossible de réduire davantage',
+  'compress.signed': 'La signature numérique n’est plus valide dans le nouveau fichier.',
+  'compress.suffix': 'compresse',
+  'compress.unsupported': '« {name} » ne peut pas être compressé (format non pris en charge).',
+  'compress.hint': 'Ce sont surtout les images qui sont réduites. Le texte reste net et interrogeable. Les fichiers contenant uniquement du texte ne diminuent donc presque pas. Votre original reste inchangé.',
+  'tut.compress.title': 'Compresser des fichiers',
+  'tut.compress.text': 'Trop lourd pour un e-mail ? Dans l’onglet « Compresser », réduisez la taille de vos PDF, images et fichiers Office. Vous choisissez le niveau.',
 
   // Tutoriel
   'tut.next': 'Suivant',

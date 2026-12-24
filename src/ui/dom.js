@@ -42,6 +42,7 @@ import {
   ListChecks,
   WandSparkles,
   Files,
+  FileArchive,
 } from 'lucide';
 
 const ICONS = {
@@ -87,6 +88,7 @@ const ICONS = {
   listChecks: ListChecks,
   magic: WandSparkles,
   files: Files,
+  compress: FileArchive,
 };
 
 export function icon(name, size = 20, extra = {}) {

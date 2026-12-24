@@ -8,6 +8,7 @@ import { mountTray } from './tray.js';
 import { promptInstall, canInstall } from './install.js';
 import { downloadButton } from './download.js';
 import { mountConvert, addConvertFiles } from './convert.js';
+import { mountCompress, addCompressFiles } from './compress.js';
 import { kindOf } from '../services/convert.js';
 import { storageEstimate } from '../services/db.js';
 
@@ -125,14 +126,16 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
   const tray = h('aside.tray', { id: 'tray' });
   const libraryPane = h('section.pane.library-pane', {}, toolbar, libHead, processing, library);
   const convertPane = h('section.pane.convert-pane', { hidden: true });
+  const compressPane = h('section.pane.compress-pane', { hidden: true });
   const tabs = h(
     'nav.main-tabs',
     { role: 'tablist', 'data-active': '0' },
     h('span.main-tabs-thumb'),
     h('button', { type: 'button', role: 'tab', id: 'tab-library', onclick: () => setTab('library') }, icon('files', 18), h('span', { 'data-i18n': 'tabs.library' })),
-    h('button', { type: 'button', role: 'tab', id: 'tab-convert', onclick: () => setTab('convert') }, icon('magic', 18), h('span', { 'data-i18n': 'tabs.convert' }))
+    h('button', { type: 'button', role: 'tab', id: 'tab-convert', onclick: () => setTab('convert') }, icon('magic', 18), h('span', { 'data-i18n': 'tabs.convert' })),
+    h('button', { type: 'button', role: 'tab', id: 'tab-compress', onclick: () => setTab('compress') }, icon('compress', 18), h('span', { 'data-i18n': 'tabs.compress' }))
   );
-  const workspace = h('main.workspace', {}, tabs, libraryPane, convertPane);
+  const workspace = h('main.workspace', {}, tabs, libraryPane, convertPane, compressPane);
   const body = h('div.app-body', {}, workspace, tray);
   const dropOverlay = h(
     'div.drop-overlay',
@@ -145,6 +148,7 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
 
   const lib = mountLibrary(library, stats);
   const conv = mountConvert(convertPane);
+  const comp = mountCompress(compressPane);
   let tab = 'library';
   function setTab(next) {
     if (next === tab) return;
@@ -152,8 +156,9 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
     const apply = () => {
       libraryPane.hidden = tab !== 'library';
       convertPane.hidden = tab !== 'convert';
-      shell.classList.toggle('tab-convert', tab === 'convert');
-      tabs.dataset.active = tab === 'convert' ? '1' : '0';
+      compressPane.hidden = tab !== 'compress';
+      shell.classList.toggle('tab-wide', tab !== 'library');
+      tabs.dataset.active = String(['library', 'convert', 'compress'].indexOf(tab));
       tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.id === `tab-${tab}`)));
     };
     document.startViewTransition ? document.startViewTransition(apply) : apply();
@@ -211,6 +216,10 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
       addConvertFiles(files);
       return;
     }
+    if (tab === 'compress') {
+      addCompressFiles(files);
+      return;
+    }
     const pdfs = files.filter((f) => kindOf(f) === 'pdf');
     const others = files.filter((f) => kindOf(f) !== 'pdf');
     if (pdfs.length) actions.importFiles(pdfs);
@@ -251,6 +260,7 @@ export function renderApp(root, { onLogout, onTutorial, onLangPicked }) {
       offs.forEach((off) => off());
       lib.destroy();
       conv.destroy();
+      comp.destroy();
       trayCtl.destroy();
       userMenu.destroy();
       window.removeEventListener('dragenter', onDragEnter);
