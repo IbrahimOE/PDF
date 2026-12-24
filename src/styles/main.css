@@ -3163,7 +3163,6 @@ a.btn {
   width: calc(100% - 32px);
   height: calc(100% - 32px);
   object-fit: contain;
-  filter: drop-shadow(0 6px 18px rgba(23, 20, 43, 0.25));
 }
 .scan-preview.busy img {
   opacity: 0.45;
@@ -3182,7 +3181,6 @@ a.btn {
   width: max(100%, 1300px);
   max-width: none;
   height: auto;
-  filter: none;
 }
 .scan-panel {
   display: grid;
