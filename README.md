@@ -158,6 +158,7 @@ VITE_FIREBASE_EMULATORS=true VITE_FIREBASE_API_KEY=demo VITE_FIREBASE_PROJECT_ID
 ```
 src/
   main.js                 Start: Anmeldung ↔ App, Tutorial beim ersten Login
+  polyfills.js            Nachrüstungen für ältere Browser (z. B. iPads mit Safari vor 17.4)
   actions.js / state.js   App-Logik und Zustand (Bibliothek, Auswahl, Suche, OCR)
   i18n/                   Übersetzungen de.js / fr.js
   services/

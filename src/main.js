@@ -1,3 +1,4 @@
+import './polyfills.js'; // muss zuerst kommen
 import '@fontsource-variable/inter';
 import './styles/main.css';
 import { initBackend } from './services/backend.js';
