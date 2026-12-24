@@ -115,7 +115,9 @@ export async function importFiles(fileList) {
         fileId: id,
         ...p,
       }));
-      await db.saveFile(meta, blob, pages);
+      await db.saveFile(meta, blob, pages).catch((e) => {
+        throw Object.assign(new Error(e?.message || 'storage'), { name: e?.name, code: 'storage' });
+      });
       state.files.push(meta);
       pages.forEach((p) => state.pages.set(p.key, p));
       reindexFileOrder();
@@ -125,6 +127,7 @@ export async function importFiles(fileList) {
       console.error(e);
       if (e?.name === 'QuotaExceededError') toast(t('library.storageFull'), 'error');
       else if (e?.code === PdfError.ENCRYPTED) toast(t('library.encrypted', { name: file.name }), 'error');
+      else if (e?.code === 'storage') toast(t('library.saveFailed', { name: file.name }), 'error');
       else toast(t('library.broken', { name: file.name }), 'error');
     }
   }

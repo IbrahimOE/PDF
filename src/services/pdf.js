@@ -5,6 +5,23 @@ import { getBlob, getThumb, putThumb, pageKey } from './db.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
+// pdf.js liest Text mit „for await“ über einen ReadableStream. Ältere Safari-Versionen können das
+// nicht, dort bliebe der Text aller Seiten leer.
+if (typeof ReadableStream !== 'undefined' && !ReadableStream.prototype[Symbol.asyncIterator]) {
+  ReadableStream.prototype[Symbol.asyncIterator] = async function* () {
+    const reader = this.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        yield value;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  };
+}
+
 const DOC_OPTIONS = {
   cMapUrl: '/pdfjs/cmaps/',
   cMapPacked: true,
