@@ -7,6 +7,7 @@ function buildSteps() {
   return [
     { key: 'welcome' },
     { key: 'upload', target: '#btn-upload' },
+    { key: 'scan', target: '#btn-scan' },
     { key: 'sample', target: '#btn-sample' },
     { key: 'view', target: '#view-toggle' },
     { key: 'library', target: '#library' },
